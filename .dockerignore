@@ -1,0 +1,9 @@
+.env
+data
+homeassistant
+eval
+tests
+docs
+gateway
+.venv
+**/__pycache__

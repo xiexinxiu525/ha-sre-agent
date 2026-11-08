@@ -1,0 +1,18 @@
+.env.*
+!.env.example
+.env.save
+.env
+data/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+gateway/kong.yml
+evaluation/reports/*.jsonl
+
+# Home Assistant 執行時產生的檔案
+homeassistant/config/*
+!homeassistant/config/configuration.yaml
+!homeassistant/config/automations.yaml
+!homeassistant/config/scripts.yaml
+!homeassistant/config/scenes.yaml

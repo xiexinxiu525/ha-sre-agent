@@ -1,0 +1,38 @@
+# 實驗用 Home Assistant 設定。
+# 用 input_boolean 模擬可控制的家電，用 scripts/seed.py 建立模擬感測器，
+# 讓任何人不需要實體硬體就能重現實驗結果。
+
+homeassistant:
+  name: SRE Lab
+  unit_system: metric
+  time_zone: Asia/Taipei
+  country: TW
+
+default_config:
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+input_boolean:
+  living_room_light:
+    name: 客廳燈
+    icon: mdi:ceiling-light
+  bedroom_light:
+    name: 臥室燈
+    icon: mdi:lamp
+  fan:
+    name: 電風扇
+    icon: mdi:fan
+  humidifier:
+    name: 加濕器
+    icon: mdi:air-humidifier
+  front_door_lock:
+    name: 大門鎖（on = 上鎖）
+    icon: mdi:lock
+  vacation_mode:
+    name: 度假模式
+    icon: mdi:airplane
+
+logger:
+  default: warning

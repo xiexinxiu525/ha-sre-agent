@@ -1,0 +1,52 @@
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    volumes:
+      - ./homeassistant/config:/config
+    environment:
+      TZ: Asia/Taipei
+    ports:
+      - "8123:8123"
+    restart: unless-stopped
+
+  agent-api:
+    build: .
+    env_file: .env
+    environment:
+      HA_URL: http://homeassistant:8123
+      DATA_DIR: /data
+      POLICY_PATH: /app/config/policy.yaml
+      # 經過 Gateway 時，身分由 Kong 驗證後以標頭傳入
+      REQUIRE_GATEWAY: "true"
+    volumes:
+      - agent-data:/data
+    # 只在內部網路開放，外部一律必須經過 Kong
+    expose:
+      - "8000"
+    depends_on:
+      - homeassistant
+    restart: unless-stopped
+
+  kong:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: "off"
+      # Prometheus 指標：http://localhost:8100/metrics
+      KONG_STATUS_LISTEN: 0.0.0.0:8100
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+    volumes:
+      - ./gateway/kong.yml:/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+      - "127.0.0.1:8100:8100"
+    depends_on:
+      - agent-api
+    restart: unless-stopped
+
+volumes:
+  agent-data:

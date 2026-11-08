@@ -1,0 +1,22 @@
+# 安全政策：由程式強制執行，不依賴 LLM 是否遵守 prompt。
+# Agent 的每一個變更提案（propose_*）在建立時、以及人工核准執行前，都會再檢查一次。
+
+# Agent 只能提案呼叫這些 domain 的服務
+allowed_service_domains:
+  - input_boolean
+  - input_number
+  - input_select
+  - automation
+
+# Agent 永遠不能碰的實體（支援 * 萬用字元）
+denied_entities:
+  - input_boolean.front_door_lock   # 大門鎖：安全相關，只能由人操作
+  - lock.*
+  - alarm_control_panel.*
+
+# 單一動作最多影響幾個實體（限制「爆炸半徑」）
+max_entities_per_action: 3
+
+# 不允許的服務（即使 domain 被允許）
+denied_services:
+  - automation.reload
