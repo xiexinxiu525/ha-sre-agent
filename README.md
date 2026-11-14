@@ -191,3 +191,8 @@ MCP Server 可以單獨使用，例如在 Claude Desktop 的設定中加入：
 - 評估題目數量少，結果適合比較不同設定，不代表在真實環境的表現
 - 回滾只支援開關類裝置與自動化設定
 - 使用 Kong 實作 Gateway 概念；Apigee 中對應的是 API Key 驗證、Spike Arrest / Quota、Analytics 等政策
+
+
+## 測試結果
+<img width="940" height="442" alt="image" src="https://github.com/user-attachments/assets/70b88c7a-e928-42c6-b350-5f4a5fcd91bf" />
+
