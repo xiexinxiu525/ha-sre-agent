@@ -74,7 +74,11 @@ def wait_for_automation(ha: Any, automation_id: str, timeout: float = 15) -> str
 
 def create_automation(ha: Any, config: dict) -> str:
     ha.save_automation_config(config["id"], config)
-    return wait_for_automation(ha, config["id"])
+    entity_id = wait_for_automation(ha, config["id"])
+    # Home Assistant 會沿用同一個實體上次的開關狀態（例如之前被停用過），
+    # 所以重新建立後要明確啟用，否則會殘留上一個測試的故障。
+    ha.call_service("automation", "turn_on", {"entity_id": entity_id})
+    return entity_id
 
 
 def set_state(ha: Any, entity_id: str, state: str, attributes: dict | None = None) -> None:
