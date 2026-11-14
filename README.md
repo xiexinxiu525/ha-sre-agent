@@ -215,6 +215,11 @@ python scripts\faults.py restore
 <img width="943" height="692" alt="image" src="https://github.com/user-attachments/assets/cba10ed8-59b0-41e3-8e8f-82b0b8009b29" />
 
 
+## 開發紀錄
+
+- [2026-11-14：Home Assistant 未載入專案設定，以及自動化殘留停用狀態](docs/incidents/2026-11-14-ha-config-not-loaded.md)
+
+
 
 
 
