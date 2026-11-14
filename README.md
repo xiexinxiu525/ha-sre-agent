@@ -194,5 +194,15 @@ MCP Server 可以單獨使用，例如在 Claude Desktop 的設定中加入：
 
 
 ## 測試結果
-<img width="940" height="442" alt="image" src="https://github.com/user-attachments/assets/70b88c7a-e928-42c6-b350-5f4a5fcd91bf" />
+① 診斷原因
+
+做法：一次注入一種故障，讓 Agent 診斷，再還原。
+
+powershell
+python scripts\faults.py door-offline
+python -m sre_agent.cli chat "大門打開時客廳燈沒有自動亮，幫我查原因"
+python scripts\faults.py restore
+
+<img width="938" height="555" alt="image" src="https://github.com/user-attachments/assets/4b4390a0-d32b-4a34-9cac-3e0f2f7bcb95" />
+
 
