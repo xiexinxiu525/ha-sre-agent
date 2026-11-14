@@ -206,3 +206,15 @@ python scripts\faults.py restore
 <img width="938" height="555" alt="image" src="https://github.com/user-attachments/assets/4b4390a0-d32b-4a34-9cac-3e0f2f7bcb95" />
 
 
+一、自動化被停用（disable）
+powershell
+python scripts\faults.py disable
+python -m sre_agent.cli chat "大門打開的時候客廳燈應該要自動亮，但剛剛開門完全沒反應，幫我查原因"
+python scripts\faults.py restore
+
+<img width="943" height="692" alt="image" src="https://github.com/user-attachments/assets/cba10ed8-59b0-41e3-8e8f-82b0b8009b29" />
+
+
+
+
+
