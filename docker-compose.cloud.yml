@@ -1,0 +1,62 @@
+# 雲端展示用的部署設定（GCP / AWS 的 Linux 虛擬主機）
+#
+#   docker compose -f docker-compose.cloud.yml up -d --build
+#
+# 和 docker-compose.yml 的差別：
+# - 對外只開放 Caddy（80 / 443），自動申請 HTTPS 憑證
+# - Home Assistant 只綁定在主機本身（127.0.0.1），外部連不到
+# - Agent API 提供網頁介面，以 DEMO_PASSWORD 保護整個網站，核准另外需要 APPROVER_TOKEN
+# - 啟用展示用功能（重設環境、注入故障），並限制每日提問次數
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    volumes:
+      - ./homeassistant/config:/config
+    environment:
+      TZ: Asia/Taipei
+    ports:
+      # 只給主機本身使用：第一次設定時，用 SSH 通道從自己的電腦連進來（見 docs/deploy-gcp.md）
+      - "127.0.0.1:8123:8123"
+    restart: unless-stopped
+
+  agent-api:
+    build: .
+    env_file: .env
+    environment:
+      HA_URL: http://homeassistant:8123
+      DATA_DIR: /data
+      POLICY_PATH: /app/config/policy.yaml
+      REQUIRE_GATEWAY: "false"
+      ENABLE_LAB_API: "true"
+      # 沒有設定 DEMO_PASSWORD 與 APPROVER_TOKEN 就拒絕啟動
+      REQUIRE_DEMO_PASSWORD: "true"
+    volumes:
+      - agent-data:/data
+    expose:
+      - "8000"
+    depends_on:
+      - homeassistant
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    environment:
+      # 例如 34-80-12-34.sslip.io（把主機 IP 的點換成橫線），Caddy 會自動申請 HTTPS 憑證
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - agent-api
+    restart: unless-stopped
+
+volumes:
+  agent-data:
+  caddy-data:
+  caddy-config:

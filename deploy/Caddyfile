@@ -1,0 +1,17 @@
+# Caddy：對外的入口。負責 HTTPS 憑證與轉送，登入檢查由 Agent API 處理。
+# SITE_ADDRESS 來自 .env，例如 34-80-12-34.sslip.io；沒有設定時只提供 http（:80）。
+
+{$SITE_ADDRESS} {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Agent 回答可能需要數十秒，維持預設（不限制）的讀取逾時
+	reverse_proxy agent-api:8000
+}
