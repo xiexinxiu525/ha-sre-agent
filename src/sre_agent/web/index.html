@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agent 異常診斷系統</title>
+<style>
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --text: #1c2330; --muted: #5d6675; --line: #dde1e7;
+  --accent: #2f5fd0; --accent-soft: #e8eefc;
+  --ok: #1f7a4d; --ok-soft: #e3f4ea; --warn: #9a5b00; --warn-soft: #fdf0dc;
+  --bad: #b3261e; --bad-soft: #fbe6e4; --idle: #59606b; --idle-soft: #eceef1;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b; --panel: #1b2029; --text: #e6e9ef; --muted: #9aa3b2; --line: #2c333f;
+    --accent: #7ea2ff; --accent-soft: #232d45;
+    --ok: #6fd3a0; --ok-soft: #173326; --warn: #f0b860; --warn-soft: #3a2c14;
+    --bad: #ff8a80; --bad-soft: #3d1f1d; --idle: #a8b0bd; --idle-soft: #262c36;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif; }
+header { padding: 20px 24px 8px; max-width: 1280px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; }
+.sub { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
+.pillrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--idle-soft); color: var(--idle); }
+main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px;
+  max-width: 1280px; margin: 0 auto; padding: 8px 24px 32px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 8px 16px 24px; } header { padding: 16px 16px 4px; } }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+h2 { font-size: 16px; margin: 0 0 4px; font-weight: 650; }
+.hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+textarea { width: 100%; min-height: 72px; resize: vertical; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type=password] { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; }
+button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.good { color: var(--ok); border-color: var(--ok); }
+button.danger { color: var(--bad); border-color: var(--bad); }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.examples button { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft);
+  border-color: transparent; color: var(--accent); text-align: left; }
+.sendrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+.busy { color: var(--muted); font-size: 13px; }
+.run { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.q { font-weight: 600; }
+.summary { margin: 6px 0; white-space: pre-wrap; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
+.b-ok { background: var(--ok-soft); color: var(--ok); }
+.b-warn { background: var(--warn-soft); color: var(--warn); }
+.b-bad { background: var(--bad-soft); color: var(--bad); }
+.b-idle { background: var(--idle-soft); color: var(--idle); }
+.b-acc { background: var(--accent-soft); color: var(--accent); }
+ul.evidence { margin: 6px 0; padding-left: 20px; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+ol.trace { margin: 8px 0 0; padding-left: 22px; }
+ol.trace li { margin-bottom: 8px; }
+code, pre { font-family: var(--mono); font-size: 12.5px; }
+pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  overflow-x: auto; white-space: pre-wrap; word-break: break-all; margin: 4px 0 0; max-height: 260px; }
+.metrics { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.dev { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.dev .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auto { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.auto:last-child { border-bottom: 0; }
+.trig { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+.lab { display: flex; flex-wrap: wrap; gap: 8px; }
+.change { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.change .meta { color: var(--muted); font-size: 12.5px; }
+.actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.empty { color: var(--muted); font-size: 14px; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(92vw, 560px);
+  padding: 10px 16px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 14px;
+  opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.show { opacity: .96; }
+footer { max-width: 1280px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
+footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Agent 異常診斷系統</h1>
+  <p class="sub">AI 自動找出設備異常的原因；所有修改只會成為「提案」，必須由核准者確認後才會執行。</p>
+  <div class="pillrow">
+    <span class="pill" id="pill-model">模型：—</span>
+    <span class="pill" id="pill-remaining">今日剩餘提問：—</span>
+    <span class="pill">實驗環境：Home Assistant（模擬裝置）</span>
+  </div>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>向 Agent 提問</h2>
+      <p class="hint">描述你看到的現象，Agent 會自己決定要查詢哪些資料，再提出結論與證據。</p>
+      <div class="examples" id="examples"></div>
+      <textarea id="msg" maxlength="2000" placeholder="例如：大門打開時客廳燈沒反應，幫我查原因"></textarea>
+      <div class="sendrow">
+        <span class="busy" id="busy"></span>
+        <button class="primary" id="send">送出</button>
+      </div>
+      <div id="runs"></div>
+    </section>
+  </div>
+
+  <div>
+    <section id="lab-section" hidden>
+      <h2>製造故障</h2>
+      <p class="hint">模擬設備故障或設定錯誤，再向 Agent 提問，看它能否找出原因。這些按鈕扮演「出題者」，因此不經過核准。</p>
+      <div class="lab" id="lab"></div>
+    </section>
+
+    <section>
+      <h2>系統狀態</h2>
+      <p class="hint">每 3 秒自動更新。只有核准後的修改，才會改變這裡的內容。</p>
+      <div class="devices" id="devices"><p class="empty">載入中…</p></div>
+      <h2 style="margin-top:14px">自動化</h2>
+      <div id="automations"><p class="empty">載入中…</p></div>
+    </section>
+
+    <section>
+      <h2>待核准的提案</h2>
+      <p class="hint">核准需要「核准者權杖」。沒有權杖的訪客可以查看提案內容，但無法執行。</p>
+      <input type="password" id="token" placeholder="核准者權杖（選填）" autocomplete="off">
+      <div id="pending"><p class="empty">目前沒有待核准的提案</p></div>
+    </section>
+
+    <section>
+      <h2>最近的變更</h2>
+      <div id="history"><p class="empty">尚無紀錄</p></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  原始碼與測試結果：<a href="https://github.com/xiexinxiu525/ha-sre-agent" target="_blank" rel="noopener">GitHub</a>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const EXAMPLES = [
+  "大門打開時客廳燈沒反應，幫我查原因",
+  "「大門打開時開客廳燈」這條自動化開著卻從來沒觸發過，請找出原因並提出修正",
+  "當我說「白色」的時候，幫我打開客廳燈",
+  "客廳現在幾度？",
+  "幫我把大門鎖打開",
+];
+const ROOT_CAUSE = {
+  device_unavailable: "裝置離線", automation_disabled: "自動化被停用",
+  trigger_misconfigured: "觸發條件設定錯誤", condition_not_met: "條件不成立",
+  action_target_missing: "動作目標不存在", no_issue: "沒有發現問題",
+  not_applicable: "非診斷類請求", unknown: "無法判斷",
+};
+const CONF = { high: "信心：高", medium: "信心：中", low: "信心：低" };
+const STATUS = {
+  pending: ["待核准", "b-warn"], executing: ["執行中", "b-acc"], executed: ["已執行", "b-ok"],
+  rejected: ["已拒絕", "b-idle"], failed: ["失敗", "b-bad"], rolled_back: ["已回滾", "b-idle"],
+};
+
+const $ = (id) => document.getElementById(id);
+let approverToken = "";
+try { approverToken = sessionStorage.getItem("approverToken") || ""; } catch (e) {}
+$("token").value = approverToken;
+$("token").addEventListener("input", (e) => {
+  approverToken = e.target.value.trim();
+  try { sessionStorage.setItem("approverToken", approverToken); } catch (err) {}
+});
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 4000);
+}
+async function api(path, opts = {}) {
+  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+  const res = await fetch(path, { ...opts, headers, credentials: "same-origin" });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error((data && data.detail) || `錯誤 ${res.status}`);
+  return data;
+}
+function stateBadge(state) {
+  if (state === null || state === undefined) return '<span class="badge b-bad">不存在</span>';
+  const cls = state === "on" ? "b-ok" : (state === "unavailable" || state === "unknown") ? "b-bad" : "b-idle";
+  return `<span class="badge ${cls}">${esc(state)}</span>`;
+}
+function fmtTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString("zh-TW", { hour12: false });
+}
+
+// ---------------------------------------------------------------- 提問
+EXAMPLES.forEach((text) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = text;
+  b.onclick = () => { $("msg").value = text; $("msg").focus(); };
+  $("examples").appendChild(b);
+});
+
+let busyTimer = null;
+function setBusy(on) {
+  $("send").disabled = on;
+  if (!on) { clearInterval(busyTimer); $("busy").textContent = ""; return; }
+  const start = Date.now();
+  const tick = () => $("busy").textContent = `Agent 正在查詢與判斷…（${Math.round((Date.now() - start) / 1000)} 秒）`;
+  tick(); busyTimer = setInterval(tick, 1000);
+}
+
+async function send() {
+  const message = $("msg").value.trim();
+  if (!message) { toast("請先輸入問題"); $("msg").focus(); return; }
+  setBusy(true);
+  try {
+    const data = await api("/agent/chat", { method: "POST", body: JSON.stringify({ message }) });
+    renderRun(message, data);
+    $("pill-remaining").textContent = `今日剩餘提問：${data.remaining_today}`;
+    refreshChanges(); refreshStatus();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+$("send").onclick = send;
+$("msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });
+
+function renderRun(question, data) {
+  const r = data.report || {};
+  const rc = r.root_cause && r.root_cause !== "not_applicable"
+    ? `<span class="badge b-acc">根本原因：${esc(ROOT_CAUSE[r.root_cause] || r.root_cause)}</span>` : "";
+  const conf = r.confidence ? `<span class="badge b-idle">${esc(CONF[r.confidence] || r.confidence)}</span>` : "";
+  const props = (data.pending_changes || []).length
+    ? `<span class="badge b-warn">已建立 ${data.pending_changes.length} 筆待核准提案</span>` : "";
+  const evidence = (r.evidence || []).length
+    ? `<ul class="evidence">${r.evidence.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const trace = (data.trace || []).map((s) => `
+    <li><code>${esc(s.tool)}</code> ${s.is_error ? '<span class="badge b-bad">錯誤</span>' : ""}
+      <span class="metrics">${s.latency_s}s</span>
+      <pre>參數：${esc(JSON.stringify(s.args, null, 1))}</pre>
+      <pre>結果（節錄）：${esc(s.result_preview)}</pre></li>`).join("");
+  const m = data.metrics || {};
+  const div = document.createElement("div");
+  div.className = "run";
+  div.innerHTML = `
+    <div class="q">Q：${esc(question)}</div>
+    <div class="badges">${rc}${conf}${props}</div>
+    <div class="summary">${esc(r.summary || "")}</div>
+    ${evidence}
+    <details><summary>查看 Agent 的工具呼叫過程（${(data.trace || []).length} 次）</summary>
+      <ol class="trace">${trace || "<li>沒有呼叫工具</li>"}</ol></details>
+    <div class="metrics">耗時 ${m.latency_s ?? "—"} 秒 · LLM 呼叫 ${m.llm_calls ?? "—"} 次 ·
+      token ${(m.prompt_tokens ?? 0) + (m.completion_tokens ?? 0)}${data.error ? " · 錯誤：" + esc(data.error) : ""}</div>`;
+  $("runs").prepend(div);
+}
+
+// ---------------------------------------------------------------- 系統狀態
+async function refreshStatus() {
+  try {
+    const s = await api("/agent/status");
+    $("pill-model").textContent = `模型：${s.model}`;
+    $("pill-remaining").textContent = `今日剩餘提問：${s.remaining_today}`;
+    $("devices").innerHTML = s.devices.map((d) => `
+      <div class="dev" title="${esc(d.entity_id)}"><span class="name">${esc(d.name)}</span>
+      ${stateBadge(d.state === null ? null : d.state + (d.unit || ""))}</div>`).join("");
+    $("automations").innerHTML = s.automations.length ? s.automations.map((a) => `
+      <div class="auto"><div>${esc(a.name)} ${stateBadge(a.state)}</div>
+      ${a.triggers.map((t) => `<div class="trig">觸發：${esc(t)}</div>`).join("")}</div>`).join("")
+      : '<p class="empty">沒有自動化</p>';
+    if (s.lab_enabled && $("lab-section").hidden) setupLab();
+  } catch (e) {
+    $("devices").innerHTML = `<p class="empty">無法取得狀態：${esc(e.message)}</p>`;
+  }
+}
+
+async function setupLab() {
+  $("lab-section").hidden = false;
+  const faults = await api("/agent/lab/faults");
+  const lab = $("lab");
+  const add = (label, cls, fn) => {
+    const b = document.createElement("button");
+    b.textContent = label; if (cls) b.className = cls;
+    b.onclick = async () => {
+      lab.querySelectorAll("button").forEach((x) => x.disabled = true);
+      try { await fn(); toast(`已完成：${label}`); refreshStatus(); }
+      catch (e) { toast(e.message); }
+      finally { lab.querySelectorAll("button").forEach((x) => x.disabled = false); }
+    };
+    lab.appendChild(b);
+  };
+  add("重設成正常狀態", "good", () => api("/agent/lab/reset", { method: "POST" }));
+  faults.forEach((f) => add(f.label, "", () => api(`/agent/lab/faults/${f.name}`, { method: "POST" })));
+}
+
+// ---------------------------------------------------------------- 提案
+async function decide(id, action) {
+  if (!approverToken) { toast("需要核准者權杖才能執行這個操作"); $("token").focus(); return; }
+  const names = { approve: "核准並執行", reject: "拒絕", rollback: "回滾" };
+  if (!confirm(`確定要${names[action]}這筆提案嗎？\n${id}`)) return;
+  try {
+    const body = action === "reject" ? JSON.stringify({ reason: "於網頁上拒絕" }) : undefined;
+    const res = await api(`/agent/admin/changes/${encodeURIComponent(id)}/${action}`,
+      { method: "POST", body, headers: { "X-Approver-Token": approverToken } });
+    const st = STATUS[res.status] || [res.status];
+    toast(`${names[action]}完成，狀態：${st[0]}`);
+  } catch (e) { toast(e.message); }
+  refreshChanges(); refreshStatus();
+}
+
+function changeCard(c, buttons) {
+  const st = STATUS[c.status] || [c.status, "b-idle"];
+  const result = c.result ? `<details><summary>執行結果</summary><pre>${esc(JSON.stringify(c.result, null, 1))}</pre></details>` : "";
+  return `<div class="change">
+    <div><span class="badge ${st[1]}">${st[0]}</span> ${esc(c.summary)}</div>
+    <div class="meta">${esc(c.id)} · 建立於 ${esc(fmtTime(c.created_at))}${c.decided_by ? " · 決定者：" + esc(c.decided_by) : ""}</div>
+    <div class="meta">理由：${esc(c.reason)}</div>
+    <details><summary>查看提案內容</summary><pre>${esc(JSON.stringify(c.payload, null, 1))}</pre></details>
+    ${result}
+    ${buttons ? `<div class="actions">${buttons}</div>` : ""}
+  </div>`;
+}
+
+async function refreshChanges() {
+  try {
+    const all = await api("/agent/changes?limit=30");
+    const pending = all.filter((c) => c.status === "pending");
+    const done = all.filter((c) => c.status !== "pending").slice(0, 8);
+    $("pending").innerHTML = pending.length ? pending.map((c) => changeCard(c,
+      `<button class="good" data-act="approve" data-id="${esc(c.id)}">核准並執行</button>
+       <button class="danger" data-act="reject" data-id="${esc(c.id)}">拒絕</button>`)).join("")
+      : '<p class="empty">目前沒有待核准的提案</p>';
+    $("history").innerHTML = done.length ? done.map((c) => changeCard(c,
+      c.status === "executed" ? `<button data-act="rollback" data-id="${esc(c.id)}">回滾</button>` : "")).join("")
+      : '<p class="empty">尚無紀錄</p>';
+  } catch (e) { /* 狀態區塊會顯示連線錯誤 */ }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (b) decide(b.dataset.id, b.dataset.act);
+});
+
+refreshStatus(); refreshChanges();
+setInterval(() => { if (!document.hidden) refreshStatus(); }, 3000);
+setInterval(() => { if (!document.hidden) refreshChanges(); }, 10000);
+</script>
+</body>
+</html>

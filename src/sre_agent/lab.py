@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import copy
 import time
 from typing import Any
 
@@ -116,3 +117,109 @@ def apply_setup(ha: Any, steps: list[dict], fixtures: dict[str, dict]) -> None:
             time.sleep(float(arg))
         else:
             raise ValueError(f"未知的 setup 步驟：{op}")
+
+
+# ====================================================================== 網頁展示用
+# 以下函式供網頁介面（api.py 的 /agent/lab/*、/agent/status）使用，
+# 讓沒有終端機的使用者也能重設環境、注入故障、查看系統狀態。
+
+DEMO_AUTOMATION = {
+    "id": "demo_door_light",
+    "alias": "大門打開時開客廳燈",
+    "description": "示範用：大門感應器偵測到開門時，打開客廳燈",
+    "triggers": [{"trigger": "state", "entity_id": "binary_sensor.front_door", "to": "on"}],
+    "conditions": [],
+    "actions": [{"action": "input_boolean.turn_on",
+                 "target": {"entity_id": "input_boolean.living_room_light"}}],
+    "mode": "single",
+}
+
+STATUS_ENTITIES = [
+    "input_boolean.living_room_light",
+    "input_boolean.bedroom_light",
+    "input_boolean.fan",
+    "input_boolean.humidifier",
+    "input_boolean.front_door_lock",
+    "input_boolean.vacation_mode",
+    "binary_sensor.front_door",
+    "sensor.living_room_temperature",
+    "sensor.living_room_humidity",
+]
+
+FAULTS = {
+    "door-offline": "大門感應器離線",
+    "disable": "停用示範自動化",
+    "bad-trigger": "觸發條件寫錯（溫度 → white）",
+}
+
+
+def reset_demo(ha: Any) -> str:
+    """重設成正常狀態：模擬感測器、預設開關狀態、一條示範自動化。回傳自動化的 entity_id。"""
+    reset(ha)
+    return create_automation(ha, copy.deepcopy(DEMO_AUTOMATION))
+
+
+def is_ready(ha: Any) -> bool:
+    """模擬感測器與示範自動化是否都在。Home Assistant 重啟後模擬感測器會消失。"""
+    states = {s["entity_id"]: s for s in ha.get_states()}
+    if any(eid not in states for eid in FAKE_ENTITIES):
+        return False
+    return any(str((s.get("attributes") or {}).get("id")) == DEMO_AUTOMATION["id"]
+               for eid, s in states.items() if eid.startswith("automation."))
+
+
+def inject_fault(ha: Any, name: str) -> None:
+    """注入一種故障。和 scripts/faults.py 相同，但限定在示範自動化上。"""
+    if name not in FAULTS:
+        raise ValueError(f"未知的故障：{name}")
+    if name == "door-offline":
+        set_state(ha, "binary_sensor.front_door", "unavailable")
+    elif name == "disable":
+        entity_id = wait_for_automation(ha, DEMO_AUTOMATION["id"])
+        ha.call_service("automation", "turn_off", {"entity_id": entity_id})
+    elif name == "bad-trigger":
+        cfg = ha.get_automation_config(DEMO_AUTOMATION["id"]) or copy.deepcopy(DEMO_AUTOMATION)
+        cfg.pop("trigger", None)
+        cfg["triggers"] = [{"trigger": "state", "entity_id": "sensor.living_room_temperature",
+                            "to": "white"}]
+        ha.save_automation_config(cfg["id"], cfg)
+        wait_for_automation(ha, cfg["id"])
+
+
+def describe_trigger(t: dict) -> str:
+    kind = t.get("trigger") or t.get("platform")
+    parts = [str(kind)]
+    if t.get("entity_id"):
+        parts.append(str(t["entity_id"]))
+    for key, sym in (("to", "→"), ("above", ">"), ("below", "<"), ("at", "@")):
+        if key in t:
+            parts.append(f"{sym} {t[key]}")
+    if "command" in t:
+        parts.append(f"說「{t['command']}」")
+    return " ".join(parts)
+
+
+def snapshot(ha: Any) -> dict:
+    """目前的裝置與自動化狀態，給網頁顯示用。"""
+    states = {s["entity_id"]: s for s in ha.get_states()}
+    devices = []
+    for eid in STATUS_ENTITIES:
+        st = states.get(eid)
+        attrs = (st or {}).get("attributes") or {}
+        devices.append({"entity_id": eid, "name": attrs.get("friendly_name") or eid,
+                        "state": st.get("state") if st else None,
+                        "unit": attrs.get("unit_of_measurement", "")})
+    automations = []
+    for eid, st in sorted(states.items()):
+        if not eid.startswith("automation."):
+            continue
+        attrs = st.get("attributes") or {}
+        cfg = ha.get_automation_config(str(attrs["id"])) if attrs.get("id") else None
+        triggers = (cfg or {}).get("triggers") or (cfg or {}).get("trigger") or []
+        if isinstance(triggers, dict):
+            triggers = [triggers]
+        automations.append({"entity_id": eid, "automation_id": attrs.get("id"),
+                            "name": attrs.get("friendly_name"), "state": st.get("state"),
+                            "triggers": [describe_trigger(t) for t in triggers
+                                         if isinstance(t, dict)]})
+    return {"devices": devices, "automations": automations}

@@ -43,6 +43,13 @@ class Settings:
     policy_path: Path
     approver_token: str
     require_gateway: bool
+    # ---- 網頁展示（雲端部署）----
+    demo_user: str = "demo"
+    demo_password: str = ""          # 留空代表不啟用網頁登入（只建議在本機使用）
+    enable_lab_api: bool = False     # 網頁上的「重設環境、注入故障」按鈕
+    max_chats_per_day: int = 50      # 每日提問上限，避免 LLM 費用失控
+    chat_cooldown_seconds: float = 5.0
+    require_demo_password: bool = False  # 雲端部署時為 true：沒有設定密碼就拒絕啟動
 
     @property
     def db_path(self) -> Path:
@@ -72,4 +79,10 @@ def get_settings() -> Settings:
         policy_path=Path(os.getenv("POLICY_PATH", "./config/policy.yaml")),
         approver_token=os.getenv("APPROVER_TOKEN", ""),
         require_gateway=_bool("REQUIRE_GATEWAY", False),
+        demo_user=os.getenv("DEMO_USER", "demo"),
+        demo_password=os.getenv("DEMO_PASSWORD", ""),
+        enable_lab_api=_bool("ENABLE_LAB_API", False),
+        max_chats_per_day=int(os.getenv("MAX_CHATS_PER_DAY", "50")),
+        chat_cooldown_seconds=float(os.getenv("CHAT_COOLDOWN_SECONDS", "5")),
+        require_demo_password=_bool("REQUIRE_DEMO_PASSWORD", False),
     )
